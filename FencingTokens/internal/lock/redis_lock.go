@@ -3,6 +3,7 @@ package lock
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -87,4 +88,44 @@ func (l *DistributedLock) Release(ctx context.Context) error {
 		`,
 	)
 	return script.Run(ctx, l.Client, []string{l.LockKey}, l.OwnerID).Err()
+}
+
+func Driver() {
+	ctx := context.Background()
+	client := redis.NewClient(&redis.Options{
+		Addr: "localhost:6379",
+	})
+	defer client.Close()
+
+	lock := &DistributedLock{
+		Client:   client,
+		LockKey:  "lock:order101:worker-A",
+		FenceKey: "fence:order101:1",
+		TTL:      10 * time.Second,
+	}
+
+	if err := lock.AcquireLock(ctx); err != nil {
+		panic(err)
+	}
+
+	fmt.Println("Acquired lock with token:", lock.Token)
+
+	// Update protected Redis resource.
+	err := lock.UpdateResource(
+		ctx,
+		"resource:order:123",
+		"PROCESSING",
+	)
+
+	if err != nil {
+		fmt.Println("Resource update rejected:", err)
+	} else {
+		fmt.Println("Resource updated successfully")
+	}
+
+	// Release lock.
+	if err := lock.Release(ctx); err != nil {
+		fmt.Println("Lock release failed:", err)
+	}
+
 }

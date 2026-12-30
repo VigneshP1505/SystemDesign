@@ -1,7 +1,9 @@
 package main
 
-import "fmt"
+import (
+	"distributed-lock/internal/lock"
+)
 
 func main() {
-	fmt.Println("Distributed lock")
+	lock.Driver()
 }
